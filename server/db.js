@@ -51,6 +51,8 @@ export async function initDb() {
     }
   }
   pool = mysql.createPool({ ...cfg, database: name, dateStrings: true, decimalNumbers: true })
+  // semua jam (notifikasi, pembayaran) memakai WIB, apa pun zona waktu server MySQL
+  pool.on('connection', (c) => c.query("SET time_zone = '+07:00'"))
   const schema = fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
   for (const s of schema.split(';\n')) if (s.trim()) await q(s)
   // tambahkan kolom baru ke database yang dibuat versi lama

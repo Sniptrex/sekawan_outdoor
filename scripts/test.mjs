@@ -64,6 +64,7 @@ cek('+ Bayar denda', (await req(`/admin/rentals/${id}/fine`, { token: A, method:
 cek('+ Stok kembali', (await stok()).stok_tersedia === 4)
 cek('+ Bayar denda dua kali ditolak', (await req(`/admin/rentals/${id}/fine`, { token: A, method: 'POST', body: { metode: 'cash', jumlah: 20000 } })).status === 400)
 const notif = (await req('/notifications', { token: C })).data
+cek('+ Jam notifikasi memakai WIB', Math.abs(Date.now() - Date.parse(notif[0].created_at.replace(' ', 'T') + '+07:00')) < 300000, notif[0].created_at)
 await req(`/notifications/${notif[0].id_notifikasi}/read`, { token: C, method: 'PUT' })
 cek('18 Notifikasi dibaca', (await req('/notifications', { token: C })).data[0].dibaca === 1)
 const lap = (await req(`/admin/report?dari=${day(0)}&sampai=${day(0)}`, { token: A })).data
