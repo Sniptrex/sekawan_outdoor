@@ -13,6 +13,9 @@ const Shell = ({ children, wide }) => (
 )
 const bind = (f, set, k) => ({ value: f[k] || '', onChange: (e) => set({ ...f, [k]: e.target.value }) })
 
+// akun contoh; hapus daftar ini beserta kotaknya sebelum web dipakai sungguhan
+const DEMO = [['Admin', 'admin', 'admin123'], ['Pelanggan', 'pelanggan', 'pelanggan123']]
+
 export function Login({ onLogin }) {
   const [f, set] = useState({})
   const [run, busy] = useAction()
@@ -26,6 +29,14 @@ export function Login({ onLogin }) {
         <button className="btn-green w-full" disabled={busy}>Masuk</button>
       </form>
       <p className="mt-5 flex justify-between text-gray-400">Belum punya akun?<Link className="-my-3 py-3 font-bold text-leaf" to="/register">Daftar</Link></p>
+      <div className="mt-4 rounded-2xl bg-mist p-3 text-xs">
+        <p className="mb-2 text-gray-500"><b>Akun demo</b> · tekan untuk mengisi otomatis</p>
+        <div className="grid gap-2">{DEMO.map(([peran, login, password]) => (
+          <button key={login} type="button" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 text-left transition duration-200 hover:bg-amber-50 active:scale-[.98]" onClick={() => set({ login, password })}>
+            <b className="text-leaf">{peran}</b><span className="text-right">{login} / {password}</span>
+          </button>
+        ))}</div>
+      </div>
     </Shell>
   )
 }
