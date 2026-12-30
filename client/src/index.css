@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", sans-serif;
+  --color-forest: #143a29;
+  --color-leaf: #267a4a;
+  --color-sun: #f5b417;
+  --color-mist: #eef3ee;
+  --color-ink: #1f2d3d;
+}
+@layer base { body { @apply bg-mist text-ink font-sans text-sm antialiased; } button { cursor: pointer; } button:disabled { cursor: not-allowed; } }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-semibold disabled:opacity-50; }
+@layer components {
+  .card { @apply rounded-3xl bg-white p-5 shadow-sm; }
+  .btn-green { @apply btn bg-leaf text-white hover:brightness-110; }
+  .btn-sun { @apply btn bg-sun text-ink hover:brightness-105; }
+  .btn-ghost { @apply btn border border-gray-200 bg-white hover:bg-gray-50; }
+  .btn-red { @apply btn bg-red-600 text-white; }
+  .input { @apply w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-base outline-none focus:border-leaf md:text-sm; }
+  .icon-btn { @apply rounded-lg p-2 text-gray-500 hover:bg-gray-100; }
+}
+@media print { body * { visibility: hidden; } .print-area, .print-area * { visibility: visible; } .print-area { position: fixed; inset: 0; max-height: none; } .no-print { display: none; } }
