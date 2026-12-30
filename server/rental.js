@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { q, one } from './db.js'
 import { fail } from './util.js'
-import { today, daysBetween, isDate, rupiah } from './rules.js'
+import { dataKurang, today, daysBetween, isDate, rupiah } from './rules.js'
 
 export const log = (teks, c) => q('INSERT INTO aktivitas (teks) VALUES (?)', [teks], c)
 export const notify = (id_user, id_penyewaan, judul, pesan, jenis, c) =>
@@ -27,6 +28,10 @@ export function duration(tgl_sewa, tgl_kembali) {
 
 export async function createRental(id_pelanggan, b, items, c) {
   if (!items?.length) fail('Pilih minimal satu alat')
+  const penyewa = await one('SELECT u.*, p.alamat FROM pelanggan p JOIN users u USING(id_user) WHERE p.id_pelanggan=?', [id_pelanggan], c)
+  if (!penyewa) fail('Pelanggan tidak ditemukan', 404)
+  const kurang = dataKurang(penyewa)
+  if (kurang.length) fail(`Data diri pelanggan belum lengkap: ${kurang.join(', ')}. Lengkapi dulu sebelum menyewa.`)
   const durasi = duration(b.tgl_sewa, b.tgl_kembali)
   if (b.tgl_sewa < today()) fail('Tanggal sewa tidak boleh di masa lalu')
   if (!['cash', 'qris', 'transfer'].includes(b.metode_pembayaran)) fail('Pilih metode pembayaran')
@@ -41,13 +46,15 @@ export async function createRental(id_pelanggan, b, items, c) {
     total += sub
     rows.push([a.id_alat, jumlah, a.harga_sewa, sub])
   }
+  // nomor memakai id dari database agar tidak kembar saat ada pesanan bersamaan
+  const sementara = randomUUID()
+  const r = await q(`INSERT INTO penyewaan (id_pelanggan,no_transaksi,nomor_invoice,tgl_sewa,tgl_kembali,jadwal_pengambilan,durasi_hari,total_harga,jenis_jaminan,metode_pembayaran,catatan) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    [id_pelanggan, sementara, sementara, b.tgl_sewa, b.tgl_kembali, b.jadwal_pengambilan || null, durasi, total, b.jenis_jaminan || 'KTP', b.metode_pembayaran, b.catatan || ''], c)
   const d = today().replaceAll('-', '')
-  const urut = (await one('SELECT COALESCE(MAX(id_penyewaan),0)+1 n FROM penyewaan', [], c)).n
-  const seri = String(urut).padStart(3, '0')
+  const seri = String(r.insertId).padStart(3, '0')
   const invoice = `INV-${d.slice(2)}-${seri}`
   const kode = `TRX-SKW-${d.slice(4)}-${seri}`
-  const r = await q(`INSERT INTO penyewaan (id_pelanggan,no_transaksi,nomor_invoice,tgl_sewa,tgl_kembali,jadwal_pengambilan,durasi_hari,total_harga,jenis_jaminan,metode_pembayaran,catatan) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    [id_pelanggan, kode, invoice, b.tgl_sewa, b.tgl_kembali, b.jadwal_pengambilan || null, durasi, total, b.jenis_jaminan || 'KTP', b.metode_pembayaran, b.catatan || ''], c)
+  await q('UPDATE penyewaan SET no_transaksi=?, nomor_invoice=? WHERE id_penyewaan=?', [kode, invoice, r.insertId], c)
   for (const row of rows) {
     await q('INSERT INTO detail_penyewaan (id_penyewaan,id_alat,jumlah,harga_sewa,total_harga) VALUES (?,?,?,?,?)', [r.insertId, ...row], c)
     await changeStock(row[0], -row[1], 'keluar', c)

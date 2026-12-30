@@ -1,7 +1,7 @@
 import { metode, rupiah, tanggal } from '../api.js'
 import { Modal, statusBayar, statusKembali, statusSewa } from '../ui.jsx'
 
-const Row = ({ k, v }) => <div className="flex justify-between gap-4 py-1"><span className="text-gray-400">{k}</span><span className="text-right font-semibold">{v}</span></div>
+const Row = ({ k, v }) => <div className="flex justify-between gap-4 py-1"><span className="text-gray-400">{k}</span><span className="min-w-0 text-right font-semibold wrap-anywhere">{v}</span></div>
 
 // detail pesanan sekaligus kwitansi yang bisa dicetak
 export default function Detail({ s, onClose, title = 'Detail Pesanan', children }) {

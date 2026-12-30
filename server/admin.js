@@ -3,7 +3,7 @@ import PDFDocument from 'pdfkit'
 import bcrypt from 'bcryptjs'
 import { q, one, tx } from './db.js'
 import { fail, route } from './util.js'
-import { DENDA, today, daysBetween, isDate, rupiah } from './rules.js'
+import { cekPengenal, dataKurang, DENDA, today, daysBetween, isDate, rupiah } from './rules.js'
 import { createRental, changeStock, restock, rentals, rentalDetail, pay, notify, userOf, log, duration } from './rental.js'
 
 export default function admin(createCustomer) {
@@ -74,8 +74,8 @@ export default function admin(createCustomer) {
   }))
 
   // Pelanggan
-  r.get('/pelanggan', route((req) => q(`SELECT p.id_pelanggan, p.alamat, p.catatan, u.nama_lengkap, u.username, u.email, u.nomor_telepon, u.status
-    FROM pelanggan p JOIN users u USING(id_user) WHERE u.nama_lengkap LIKE ? OR u.username LIKE ? ORDER BY u.nama_lengkap`, [like(req), like(req)])))
+  r.get('/pelanggan', route(async (req) => (await q(`SELECT p.id_pelanggan, p.alamat, p.catatan, u.nama_lengkap, u.username, u.email, u.nomor_telepon, u.status, u.jenis_pengenal, u.nomor_pengenal
+    FROM pelanggan p JOIN users u USING(id_user) WHERE u.nama_lengkap LIKE ? OR u.username LIKE ? ORDER BY u.nama_lengkap`, [like(req), like(req)])).map((p) => ({ ...p, kurang: dataKurang(p) }))))
   r.post('/pelanggan', route(async (req) => { await tx((c) => createCustomer(req.body, c)); return ok }))
   r.put('/pelanggan/:id', route(async (req) => tx(async (c) => {
     const b = req.body
@@ -84,6 +84,11 @@ export default function admin(createCustomer) {
     if (!b.nama_lengkap?.trim() || !b.username?.trim() || !b.email?.trim()) fail('Nama, username, dan email wajib diisi')
     if (await one('SELECT 1 FROM users WHERE (username=? OR email=?) AND id_user<>?', [b.username, b.email, p.id_user], c)) fail('Email atau username sudah digunakan')
     await q('UPDATE users SET nama_lengkap=?, username=?, email=?, nomor_telepon=?, status=? WHERE id_user=?', [b.nama_lengkap, b.username, b.email, b.nomor_telepon, b.status === 'nonaktif' ? 'nonaktif' : 'aktif', p.id_user], c)
+    if (b.jenis_pengenal !== undefined || b.nomor_pengenal !== undefined) {
+      const { error, nilai } = cekPengenal(b.jenis_pengenal, b.nomor_pengenal)
+      if (error) fail(error)
+      await q('UPDATE users SET jenis_pengenal=?, nomor_pengenal=? WHERE id_user=?', [...nilai, p.id_user], c)
+    }
     if (b.password) {
       if (b.password.length < 6) fail('Password minimal 6 karakter')
       await q('UPDATE users SET password=? WHERE id_user=?', [bcrypt.hashSync(b.password, 10), p.id_user], c)

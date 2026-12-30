@@ -1,6 +1,8 @@
+// fetch gagal = server mati / tidak ada internet
+const kirim = (url, opt) => fetch(url, opt).catch(() => { throw new Error('Tidak bisa terhubung ke server. Periksa koneksi internet Anda.') })
 export async function api(path, { method = 'GET', body } = {}) {
   const form = body instanceof FormData
-  const res = await fetch('/api' + path, {
+  const res = await kirim('/api' + path, {
     method,
     headers: { Authorization: 'Bearer ' + (localStorage.getItem('token') || ''), ...(body && !form && { 'Content-Type': 'application/json' }) },
     body: form ? body : body && JSON.stringify(body),
@@ -11,12 +13,14 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data
 }
 export async function download(path, filename) {
-  const res = await fetch('/api' + path, { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
-  if (!res.ok) throw new Error((await res.json()).error)
+  const res = await kirim('/api' + path, { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Gagal mengunduh')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(await res.blob())
   a.download = filename
+  document.body.append(a) // sebagian browser HP mengabaikan link di luar halaman
   a.click()
+  a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
 export const rupiah = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID')

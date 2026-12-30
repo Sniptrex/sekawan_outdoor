@@ -9,7 +9,8 @@
     "db": "docker start sekawan-db 2>/dev/null || docker run -d --name sekawan-db -e MYSQL_ROOT_PASSWORD=root -p 3307:3306 mysql:8.0",
     "build": "vite build",
     "server": "node server/index.js",
-    "start": "vite build && node server/index.js",
+    "start": "vite build && node --watch server/index.js",
+    "dummy": "node server/dummy.js",
     "test": "node scripts/test.mjs"
   },
   "dependencies": {

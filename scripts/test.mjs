@@ -28,6 +28,11 @@ const alat = cari[0]
 cek('6 Detail alat', alat.harga_sewa === 10000 && alat.stok_tersedia === 5, alat)
 cek('7 Masuk keranjang', (await req('/customer/cart/' + alat.id_alat, { token: C, method: 'PUT', body: { add: 2 } })).data.length === 1)
 cek('8 Melebihi stok ditolak', (await req('/customer/cart/' + alat.id_alat, { token: C, method: 'PUT', body: { jumlah: 99 } })).status === 400)
+const pesan = { tgl_sewa: day(0), tgl_kembali: day(2), metode_pembayaran: 'cash' }
+const belum = await req('/customer/checkout', { token: C, method: 'POST', body: pesan })
+cek('+ Data diri belum lengkap tidak bisa checkout', belum.status === 400 && belum.data.error.includes('tanda pengenal') && (await req('/customer/cart', { token: C })).data.length === 1, belum.data)
+cek('+ Nomor KTP salah ditolak', (await req('/me', { token: C, method: 'PUT', body: { jenis_pengenal: 'KTP', nomor_pengenal: '123' } })).status === 400)
+cek('+ Data diri dilengkapi', (await req('/me', { token: C, method: 'PUT', body: { alamat: 'Tangerang', jenis_pengenal: 'KTP', nomor_pengenal: '0000000000000001' } })).data.kurang?.length === 0)
 const order = await req('/customer/checkout', { token: C, method: 'POST', body: { tgl_sewa: day(0), tgl_kembali: day(2), metode_pembayaran: 'cash' } })
 const stok = async () => (await req('/admin/alat?q=UJI-' + stamp, { token: A })).data[0]
 cek('9 Checkout tunai', order.data.total_harga === 40000 && (await req('/customer/cart', { token: C })).data.length === 0 && (await stok()).stok_tersedia === 3, order.data)

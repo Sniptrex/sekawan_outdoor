@@ -14,6 +14,8 @@ npm start       # build lalu jalan di port 3000
 
 Buka port **3000** dari tab Ports. Tabel dan data contoh dibuat otomatis saat pertama kali jalan.
 
+Butuh data contoh yang banyak? Jalankan `npm run dummy` sekali untuk menambah alat, pelanggan, transaksi, dan notifikasi fiktif. Semua pelanggan dummy memakai password `pelanggan123`.
+
 | Peran | Username | Password |
 |---|---|---|
 | Admin | `admin` | `admin123` |

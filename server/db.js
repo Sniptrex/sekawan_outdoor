@@ -53,7 +53,17 @@ export async function initDb() {
   pool = mysql.createPool({ ...cfg, database: name, dateStrings: true, decimalNumbers: true })
   const schema = fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
   for (const s of schema.split(';\n')) if (s.trim()) await q(s)
-  if (!(await one('SELECT COUNT(*) n FROM users')).n) await seed()
+  // tambahkan kolom baru ke database yang dibuat versi lama
+  const ada = (await q('SHOW COLUMNS FROM users')).map((k) => k.Field)
+  for (const [kolom, tipe] of [['foto', 'VARCHAR(255)'], ['jenis_pengenal', 'VARCHAR(30)'], ['nomor_pengenal', 'VARCHAR(50)']])
+    if (!ada.includes(kolom)) await q(`ALTER TABLE users ADD COLUMN ${kolom} ${tipe} NULL`)
+  if (!(await one('SELECT COUNT(*) n FROM users')).n) {
+    await seed()
+    const { isiFoto } = await import('./foto-alat.js')
+    await isiFoto()
+    const { isiPengenal } = await import('./pengenal-dummy.js')
+    await isiPengenal()
+  }
 }
 
 async function seed() {
