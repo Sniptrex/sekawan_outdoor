@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken'
 import multer from 'multer'
 import { initDb, q, one, tx } from './db.js'
 import { fail, route } from './util.js'
-import { cekPengenal, dataKurang } from './rules.js'
+import { cekIsian, cekPengenal, dataKurang, semuaPengenal, ubahPengenal } from './rules.js'
 import admin from './admin.js'
 import customer from './customer.js'
 import { reminders } from './rental.js'
@@ -18,9 +18,9 @@ const app = express()
 app.use(express.json())
 
 const profile = async (id) => {
-  const u = await one(`SELECT u.id_user,u.nama_lengkap,u.username,u.email,u.nomor_telepon,u.role,u.status,u.foto,u.jenis_pengenal,u.nomor_pengenal,p.id_pelanggan,p.alamat
+  const u = await one(`SELECT u.id_user,u.nama_lengkap,u.username,u.email,u.nomor_telepon,u.role,u.status,u.foto,u.jenis_pengenal,u.nomor_pengenal,u.pengenal,p.id_pelanggan,p.alamat
   FROM users u LEFT JOIN pelanggan p USING(id_user) WHERE u.id_user=?`, [id])
-  return u && { ...u, kurang: u.role === 'pelanggan' ? dataKurang(u) : [] }
+  return u && { ...u, pengenal: semuaPengenal(u), kurang: u.role === 'pelanggan' ? dataKurang(u) : [] }
 }
 
 app.post('/api/login', route(async (req) => {
@@ -36,7 +36,8 @@ export async function createCustomer(b, c) {
   for (const k of ['nama_lengkap', 'email', 'nomor_telepon', 'username', 'password'])
     if (!String(b[k] || '').trim()) fail('Semua data wajib diisi')
   if (!/^\S+@\S+\.\S+$/.test(b.email)) fail('Format email tidak valid')
-  if (b.password.length < 6) fail('Password minimal 6 karakter')
+  const salah = cekIsian(b)
+  if (salah) fail(salah)
   if (await one('SELECT 1 FROM users WHERE username=? OR email=?', [b.username, b.email], c)) fail('Email atau username sudah digunakan')
   const { error, nilai } = cekPengenal(b.jenis_pengenal, b.nomor_pengenal)
   if (error) fail(error)
@@ -57,6 +58,8 @@ app.get('/api/me', (req, res) => res.json(req.user))
 // ubah data diri sendiri; role dan status sengaja tidak bisa diubah dari sini
 app.put('/api/me', route(async (req) => {
   const id = req.user.id_user
+  const salah = cekIsian(req.body || {})
+  if (salah) fail(salah)
   const b = {} // isian yang tidak dikirim tetap memakai data lama
   for (const k of ['nama_lengkap', 'email', 'nomor_telepon', 'username']) {
     b[k] = String(req.body?.[k] ?? req.user[k] ?? '').trim()
@@ -64,16 +67,15 @@ app.put('/api/me', route(async (req) => {
   }
   if (!/^\S+@\S+\.\S+$/.test(b.email)) fail('Format email tidak valid')
   if (req.body?.jenis_pengenal !== undefined || req.body?.nomor_pengenal !== undefined) {
-    const { error, nilai } = cekPengenal(req.body.jenis_pengenal, req.body.nomor_pengenal)
+    const { error, kolom } = ubahPengenal(req.user.pengenal, req.body.jenis_pengenal, req.body.nomor_pengenal)
     if (error) fail(error)
-    ;[b.jenis_pengenal, b.nomor_pengenal] = nilai
+    Object.assign(b, kolom)
   }
   const baru = String(req.body.password || ''), lama = String(req.body.password_lama || '')
   await tx(async (c) => {
     if (await one('SELECT 1 FROM users WHERE (username=? OR email=?) AND id_user<>?', [b.username, b.email, id], c)) fail('Email atau username sudah digunakan')
     await q('UPDATE users SET ? WHERE id_user=?', [b, id], c)
     if (baru) {
-      if (baru.length < 6) fail('Password minimal 6 karakter')
       const u = await one('SELECT password FROM users WHERE id_user=?', [id], c)
       if (!bcrypt.compareSync(lama, u.password)) fail('Password lama salah')
       await q('UPDATE users SET password=? WHERE id_user=?', [bcrypt.hashSync(baru, 10), id], c)

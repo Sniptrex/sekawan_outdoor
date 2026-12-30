@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
-import { api, rupiah } from '../api.js'
-import { JenisPengenal } from './data-diri.jsx'
+import { api, rupiah, urutNama } from '../api.js'
+import { BATAS, MAKS } from '../../../server/batas.js'
+import { Isian, Pengenal } from '../isian.jsx'
 import { PilihFoto, siapkanFoto } from '../foto.jsx'
-import { Badge, Field, Kerangka, Modal, Search, Stat, Table, ToolIcon, useAction, useData } from '../ui.jsx'
+import { Badge, Field, Kerangka, Modal, Password, Search, Stat, Table, ToolIcon, useAction, useData } from '../ui.jsx'
 
 export function Dashboard() {
   const [d] = useData('/admin/dashboard', null)
@@ -70,13 +71,13 @@ export function Alat() {
         <Badge c={a.status === 'tersedia' ? 'green' : 'red'}>{a.status === 'tersedia' ? 'Tersedia' : 'Tidak Tersedia'}</Badge>, c.actions(a)] }))} />
     {c.form && <Modal title={c.form.id_alat ? 'Edit Alat' : 'Tambah Alat'} onClose={() => c.setForm(null)} wide>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={c.save}>
-        <Field label="Kode Alat"><input className="input" required {...c.set('kode_alat')} /></Field>
-        <Field label="Nama Alat"><input className="input" required {...c.set('nama_alat')} /></Field>
-        <Field label="Kategori"><select className="input" required {...c.set('id_kategori')}><option value="">Pilih kategori</option>{kategori.map((k) => <option key={k.id_kategori} value={k.id_kategori}>{k.nama_kategori}</option>)}</select></Field>
+        <Field label="Kode Alat"><Isian nama="Kode alat" batas={BATAS.kode} required {...c.set('kode_alat')} /></Field>
+        <Field label="Nama Alat"><Isian nama="Nama alat" batas={BATAS.nama} required {...c.set('nama_alat')} /></Field>
+        <Field label="Kategori"><select className="input" required {...c.set('id_kategori')}><option value="">Pilih kategori</option>{urutNama(kategori, 'nama_kategori').map((k) => <option key={k.id_kategori} value={k.id_kategori}>{k.nama_kategori}</option>)}</select></Field>
         <Field label="Kondisi"><select className="input" {...c.set('kondisi')}><option value="baik">Baik</option><option value="perlu_perawatan">Perlu perawatan</option><option value="rusak">Rusak</option></select></Field>
-        <Field label="Harga sewa per hari"><input className="input" type="number" inputMode="numeric" min="1" required {...c.set('harga_sewa')} /></Field>
-        <Field label="Stok total"><input className="input" type="number" inputMode="numeric" min="0" required {...c.set('stok_total')} /></Field>
-        <Field label="Deskripsi" className="sm:col-span-2"><textarea className="input" {...c.set('deskripsi')} /></Field>
+        <Field label="Harga sewa per hari"><Isian nama="Harga" jenis="angka" min={1} maks={MAKS.harga} required {...c.set('harga_sewa')} /></Field>
+        <Field label="Stok total"><Isian nama="Stok" jenis="angka" maks={MAKS.stok} required {...c.set('stok_total')} /></Field>
+        <Field label="Deskripsi" className="sm:col-span-2"><Isian as="textarea" nama="Deskripsi" batas={BATAS.deskripsi} {...c.set('deskripsi')} /></Field>
         <div className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-gray-600">Foto Alat (opsional)</span><PilihFoto item={c.form} busy={c.busy} onFile={upload} onHapus={() => c.setForm((f) => ({ ...f, foto: null }))} /></div>
         <Buttons busy={c.busy} onCancel={() => c.setForm(null)} />
       </form>
@@ -95,8 +96,8 @@ export function Kategori() {
     <Table memuat={memuat} reset={s} head={['Nama', 'Deskripsi', 'Jumlah Alat', 'Aksi']} rows={rows.map((k) => ({ key: k.id_kategori, cells: [<b>{k.nama_kategori}</b>, k.deskripsi, `${k.jumlah_alat} alat`, c.actions(k)] }))} />
     {c.form && <Modal title={c.form.id_kategori ? 'Edit Kategori' : 'Tambah Kategori'} onClose={() => c.setForm(null)}>
       <form className="grid gap-4" onSubmit={c.save}>
-        <Field label="Nama Kategori"><input className="input" required {...c.set('nama_kategori')} /></Field>
-        <Field label="Deskripsi"><textarea className="input" {...c.set('deskripsi')} /></Field>
+        <Field label="Nama Kategori"><Isian nama="Nama kategori" batas={BATAS.kategori} required {...c.set('nama_kategori')} /></Field>
+        <Field label="Deskripsi"><Isian as="textarea" nama="Deskripsi" batas={BATAS.deskripsi} {...c.set('deskripsi')} /></Field>
         <Buttons busy={c.busy} onCancel={() => c.setForm(null)} />
       </form>
     </Modal>}
@@ -110,19 +111,18 @@ export function Pelanggan() {
   const c = useCrud('/admin/pelanggan', 'id_pelanggan', load)
   return (<>
     <Search placeholder="Cari nama / username" onSearch={setS}><button type="button" className="btn-sun" onClick={() => c.setForm({ status: 'aktif', catatan: 'Pelanggan' })}>Tambah Pelanggan</button></Search>
-    <Table memuat={memuat} reset={s} head={['Nama', 'Username', 'Email', 'Telepon', 'Status', 'Catatan', 'Aksi']} rows={rows.map((p) => ({ key: p.id_pelanggan, cells: [<b>{p.nama_lengkap}</b>, <span className="wrap-anywhere">{p.username}</span>, <span className="wrap-anywhere">{p.email}</span>, p.nomor_telepon, <Badge c={p.status === 'aktif' ? 'green' : 'red'}>{p.status === 'aktif' ? 'Aktif' : 'Nonaktif'}</Badge>, p.catatan, c.actions(p)] }))} />
+    <Table memuat={memuat} reset={s} head={['Nama', 'Username', 'Email', 'Telepon', 'Status', 'Catatan', 'Aksi']} rows={rows.map((p) => ({ key: p.id_pelanggan, cells: [<b className="wrap-anywhere">{p.nama_lengkap}</b>, <span className="wrap-anywhere">{p.username}</span>, <span className="wrap-anywhere">{p.email}</span>, p.nomor_telepon, <Badge c={p.status === 'aktif' ? 'green' : 'red'}>{p.status === 'aktif' ? 'Aktif' : 'Nonaktif'}</Badge>, p.catatan, c.actions(p)] }))} />
     {c.form && <Modal title={c.form.id_pelanggan ? 'Edit Pelanggan' : 'Tambah Pelanggan'} onClose={() => c.setForm(null)} wide>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={c.save}>
-        <Field label="Nama Lengkap"><input className="input" required {...c.set('nama_lengkap')} /></Field>
-        <Field label="Nomor Telepon"><input className="input" type="tel" maxLength={25} required {...c.set('nomor_telepon')} /></Field>
-        <Field label="Email"><input className="input" type="email" required {...c.set('email')} /></Field>
-        <Field label="Username"><input className="input" required autoCapitalize="none" {...c.set('username')} /></Field>
-        <Field label={c.form.id_pelanggan ? 'Password baru (opsional)' : 'Password'}><input className="input" type="password" autoComplete="new-password" minLength={6} required={!c.form.id_pelanggan} {...c.set('password')} /></Field>
+        <Field label="Nama Lengkap"><Isian nama="Nama" batas={BATAS.nama} required {...c.set('nama_lengkap')} /></Field>
+        <Field label="Nomor Telepon"><Isian nama="Nomor telepon" jenis="telepon" satuan="angka" batas={BATAS.telepon} required {...c.set('nomor_telepon')} /></Field>
+        <Field label="Email"><input className="input" type="email" required maxLength={BATAS.email[1]} {...c.set('email')} /></Field>
+        <Field label="Username"><Isian nama="Username" batas={BATAS.username} required autoCapitalize="none" {...c.set('username')} /></Field>
+        <Field label={c.form.id_pelanggan ? 'Password baru (opsional)' : 'Password'}><Password autoComplete="new-password" required={!c.form.id_pelanggan} {...c.set('password')} /></Field>
         <Field label="Status"><select className="input" {...c.set('status')}><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></Field>
-        <Field label="Catatan"><input className="input" {...c.set('catatan')} /></Field>
-        <Field label="Alamat"><input className="input" {...c.set('alamat')} /></Field>
-        <Field label="Tanda Pengenal"><JenisPengenal {...c.set('jenis_pengenal')} /></Field>
-        <Field label="Nomor Tanda Pengenal"><input className="input" maxLength={30} required={!!c.form.jenis_pengenal} {...c.set('nomor_pengenal')} /></Field>
+        <Field label="Catatan"><Isian nama="Catatan" batas={[0, 100]} {...c.set('catatan')} /></Field>
+        <Field label="Alamat"><Isian nama="Alamat" batas={BATAS.alamat} {...c.set('alamat')} /></Field>
+        <Pengenal data={c.form} onChange={(x) => c.setForm({ ...c.form, ...x })} />
         <Buttons busy={c.busy} onCancel={() => c.setForm(null)} />
       </form>
     </Modal>}

@@ -5,5 +5,5 @@ export default defineConfig({
   root: 'client',
   plugins: [react(), tailwind()],
   build: { outDir: '../dist', emptyOutDir: true },
-  server: { proxy: { '/api': 'http://localhost:3000', '/uploads': 'http://localhost:3000' } },
+  server: { fs: { allow: ['.', '../server', '../node_modules'] }, proxy: { '/api': 'http://localhost:3000', '/uploads': 'http://localhost:3000' } },
 })

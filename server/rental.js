@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { q, one } from './db.js'
 import { fail } from './util.js'
-import { dataKurang, today, daysBetween, isDate, rupiah } from './rules.js'
+import { cekIsian, dataKurang, today, daysBetween, isDate, rupiah, semuaPengenal } from './rules.js'
 
 export const log = (teks, c) => q('INSERT INTO aktivitas (teks) VALUES (?)', [teks], c)
 export const notify = (id_user, id_penyewaan, judul, pesan, jenis, c) =>
@@ -32,6 +32,10 @@ export async function createRental(id_pelanggan, b, items, c) {
   if (!penyewa) fail('Pelanggan tidak ditemukan', 404)
   const kurang = dataKurang(penyewa)
   if (kurang.length) fail(`Data diri pelanggan belum lengkap: ${kurang.join(', ')}. Lengkapi dulu sebelum menyewa.`)
+  const jaminan = b.jenis_jaminan || penyewa.jenis_pengenal
+  if (!Object.hasOwn(semuaPengenal(penyewa), jaminan)) fail(`${jaminan} belum tersimpan di data diri, pilih tanda pengenal lain sebagai jaminan`)
+  const salah = cekIsian({ catatan: b.catatan })
+  if (salah) fail(salah)
   const durasi = duration(b.tgl_sewa, b.tgl_kembali)
   if (b.tgl_sewa < today()) fail('Tanggal sewa tidak boleh di masa lalu')
   if (!['cash', 'qris', 'transfer'].includes(b.metode_pembayaran)) fail('Pilih metode pembayaran')
@@ -49,7 +53,7 @@ export async function createRental(id_pelanggan, b, items, c) {
   // nomor memakai id dari database agar tidak kembar saat ada pesanan bersamaan
   const sementara = randomUUID()
   const r = await q(`INSERT INTO penyewaan (id_pelanggan,no_transaksi,nomor_invoice,tgl_sewa,tgl_kembali,jadwal_pengambilan,durasi_hari,total_harga,jenis_jaminan,metode_pembayaran,catatan) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    [id_pelanggan, sementara, sementara, b.tgl_sewa, b.tgl_kembali, b.jadwal_pengambilan || null, durasi, total, b.jenis_jaminan || 'KTP', b.metode_pembayaran, b.catatan || ''], c)
+    [id_pelanggan, sementara, sementara, b.tgl_sewa, b.tgl_kembali, b.jadwal_pengambilan || null, durasi, total, jaminan, b.metode_pembayaran, b.catatan || ''], c)
   const d = today().replaceAll('-', '')
   const seri = String(r.insertId).padStart(3, '0')
   const invoice = `INV-${d.slice(2)}-${seri}`

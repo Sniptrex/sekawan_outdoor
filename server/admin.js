@@ -3,12 +3,14 @@ import PDFDocument from 'pdfkit'
 import bcrypt from 'bcryptjs'
 import { q, one, tx } from './db.js'
 import { fail, route } from './util.js'
-import { cekPengenal, dataKurang, DENDA, today, daysBetween, isDate, rupiah } from './rules.js'
+import { MAKS } from './batas.js'
+import { cekIsian, dataKurang, semuaPengenal, ubahPengenal, DENDA, today, daysBetween, isDate, rupiah } from './rules.js'
 import { createRental, changeStock, restock, rentals, rentalDetail, pay, notify, userOf, log, duration } from './rental.js'
 
 export default function admin(createCustomer) {
   const r = Router()
   const ok = { ok: true }
+  const batasi = (b) => { const salah = cekIsian(b); if (salah) fail(salah) }
   const like = (req) => `%${req.query.q || ''}%`
 
   r.get('/dashboard', route(async () => ({
@@ -23,10 +25,11 @@ export default function admin(createCustomer) {
 
   // Kategori
   r.get('/kategori', route((req) => q(`SELECT k.*, COUNT(a.id_alat) jumlah_alat FROM kategori_alat k LEFT JOIN alat a USING(id_kategori)
-    WHERE k.nama_kategori LIKE ? OR k.deskripsi LIKE ? GROUP BY k.id_kategori ORDER BY k.nama_kategori`, [like(req), like(req)])))
+    WHERE k.nama_kategori LIKE ? OR k.deskripsi LIKE ? GROUP BY k.id_kategori ORDER BY k.id_kategori DESC`, [like(req), like(req)])))
   const saveKategori = route(async (req) => {
     const { nama_kategori, deskripsi = '' } = req.body
     if (!nama_kategori?.trim()) fail('Nama kategori wajib diisi')
+    batasi(req.body)
     const id = req.params.id
     if (await one('SELECT 1 FROM kategori_alat WHERE nama_kategori=? AND id_kategori<>?', [nama_kategori.trim(), id || 0])) fail('Kategori sudah ada')
     if (id) await q('UPDATE kategori_alat SET nama_kategori=?, deskripsi=? WHERE id_kategori=?', [nama_kategori.trim(), deskripsi, id])
@@ -43,11 +46,13 @@ export default function admin(createCustomer) {
 
   // Alat
   r.get('/alat', route((req) => q(`SELECT a.*, k.nama_kategori FROM alat a JOIN kategori_alat k USING(id_kategori)
-    WHERE a.kode_alat LIKE ? OR a.nama_alat LIKE ? OR k.nama_kategori LIKE ? ORDER BY a.kode_alat`, [like(req), like(req), like(req)])))
+    WHERE a.kode_alat LIKE ? OR a.nama_alat LIKE ? OR k.nama_kategori LIKE ? ORDER BY a.id_alat DESC`, [like(req), like(req), like(req)])))
   const saveAlat = route(async (req) => tx(async (c) => {
     const b = req.body
     const harga = Number(b.harga_sewa), total = Number(b.stok_total)
     if (!b.kode_alat?.trim() || !b.nama_alat?.trim() || !b.id_kategori || b.harga_sewa === '' || b.stok_total === '') fail('Kode, nama, kategori, harga, dan stok wajib diisi')
+    batasi(b)
+    if (harga > MAKS.harga || total > MAKS.stok) fail(`Harga maksimal ${rupiah(MAKS.harga)} dan stok maksimal ${MAKS.stok}`)
     if (!Number.isInteger(harga) || harga <= 0 || !Number.isInteger(total) || total < 0) fail('Harga atau stok tidak valid')
     const id = req.params.id
     if (await one('SELECT 1 FROM alat WHERE kode_alat=? AND id_alat<>?', [b.kode_alat.trim(), id || 0], c)) fail('Kode alat sudah digunakan')
@@ -74,23 +79,24 @@ export default function admin(createCustomer) {
   }))
 
   // Pelanggan
-  r.get('/pelanggan', route(async (req) => (await q(`SELECT p.id_pelanggan, p.alamat, p.catatan, u.nama_lengkap, u.username, u.email, u.nomor_telepon, u.status, u.jenis_pengenal, u.nomor_pengenal
-    FROM pelanggan p JOIN users u USING(id_user) WHERE u.nama_lengkap LIKE ? OR u.username LIKE ? ORDER BY u.nama_lengkap`, [like(req), like(req)])).map((p) => ({ ...p, kurang: dataKurang(p) }))))
+  r.get('/pelanggan', route(async (req) => (await q(`SELECT p.id_pelanggan, p.alamat, p.catatan, u.nama_lengkap, u.username, u.email, u.nomor_telepon, u.status, u.jenis_pengenal, u.nomor_pengenal, u.pengenal
+    FROM pelanggan p JOIN users u USING(id_user) WHERE u.nama_lengkap LIKE ? OR u.username LIKE ? ORDER BY p.id_pelanggan DESC`, [like(req), like(req)])).map((p) => ({ ...p, pengenal: semuaPengenal(p), kurang: dataKurang(p) }))))
   r.post('/pelanggan', route(async (req) => { await tx((c) => createCustomer(req.body, c)); return ok }))
   r.put('/pelanggan/:id', route(async (req) => tx(async (c) => {
     const b = req.body
-    const p = await one('SELECT id_user FROM pelanggan WHERE id_pelanggan=?', [req.params.id], c)
+    const p = await one('SELECT id_user, u.jenis_pengenal, u.nomor_pengenal, u.pengenal FROM pelanggan JOIN users u USING(id_user) WHERE id_pelanggan=?', [req.params.id], c)
     if (!p) fail('Pelanggan tidak ditemukan', 404)
     if (!b.nama_lengkap?.trim() || !b.username?.trim() || !b.email?.trim()) fail('Nama, username, dan email wajib diisi')
+    batasi(b)
+    if (!/^\S+@\S+\.\S+$/.test(b.email)) fail('Format email tidak valid')
     if (await one('SELECT 1 FROM users WHERE (username=? OR email=?) AND id_user<>?', [b.username, b.email, p.id_user], c)) fail('Email atau username sudah digunakan')
     await q('UPDATE users SET nama_lengkap=?, username=?, email=?, nomor_telepon=?, status=? WHERE id_user=?', [b.nama_lengkap, b.username, b.email, b.nomor_telepon, b.status === 'nonaktif' ? 'nonaktif' : 'aktif', p.id_user], c)
     if (b.jenis_pengenal !== undefined || b.nomor_pengenal !== undefined) {
-      const { error, nilai } = cekPengenal(b.jenis_pengenal, b.nomor_pengenal)
+      const { error, kolom } = ubahPengenal(semuaPengenal(p), b.jenis_pengenal, b.nomor_pengenal)
       if (error) fail(error)
-      await q('UPDATE users SET jenis_pengenal=?, nomor_pengenal=? WHERE id_user=?', [...nilai, p.id_user], c)
+      await q('UPDATE users SET ? WHERE id_user=?', [kolom, p.id_user], c)
     }
     if (b.password) {
-      if (b.password.length < 6) fail('Password minimal 6 karakter')
       await q('UPDATE users SET password=? WHERE id_user=?', [bcrypt.hashSync(b.password, 10), p.id_user], c)
     }
     await q('UPDATE pelanggan SET alamat=?, catatan=? WHERE id_pelanggan=?', [b.alamat || '', b.catatan || 'Pelanggan', req.params.id], c)
@@ -119,6 +125,7 @@ export default function admin(createCustomer) {
     const s = await one('SELECT * FROM penyewaan WHERE id_penyewaan=? FOR UPDATE', [id], c)
     if (!s) fail('Transaksi tidak ditemukan', 404)
     if (['selesai', 'dibatalkan'].includes(s.status_penyewaan) || await one('SELECT 1 FROM pengembalian WHERE id_penyewaan=?', [id], c)) fail('Transaksi ini sudah ditutup')
+    batasi({ catatan: b.catatan })
     if (!['menunggu', 'diproses', 'aktif', 'dibatalkan'].includes(b.status_penyewaan)) fail('Status tidak valid')
     const durasi = duration(b.tgl_sewa, b.tgl_kembali)
     const paid = await one('SELECT 1 FROM pembayaran WHERE id_penyewaan=?', [id], c)

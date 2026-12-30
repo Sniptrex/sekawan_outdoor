@@ -2,6 +2,7 @@
 import bcrypt from 'bcryptjs'
 import { initDb, one, pool, q, tx } from './db.js'
 import { isiFoto } from './foto-alat.js'
+import { rapikanTanggal } from './dummy-tanggal.js'
 import { isiPengenal } from './pengenal-dummy.js'
 import { today } from './rules.js'
 
@@ -119,4 +120,5 @@ if (await one("SELECT 1 FROM alat WHERE kode_alat='ALT-101'")) console.log('Data
 else console.log('Data dummy ditambahkan:', await tx(isi))
 console.log('Foto alat ditambahkan:', await isiFoto())
 console.log('Tanda pengenal akun dummy ditambahkan:', await isiPengenal())
+console.log('Penyewaan dummy yang tanggalnya digeser ke masa lalu:', await tx(rapikanTanggal))
 await pool.end()

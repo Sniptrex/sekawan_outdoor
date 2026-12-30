@@ -13,9 +13,11 @@ const admin = await req('/login', { method: 'POST', body: { login: 'admin', pass
 cek('1 Login benar', admin.data.user?.role === 'admin', admin.data)
 const A = admin.data.token
 cek('2 Login salah ditolak', (await req('/login', { method: 'POST', body: { login: 'admin', password: 'salah' } })).status === 401)
-const akun = { nama_lengkap: 'Uji ' + stamp, email: `${stamp}@uji.test`, nomor_telepon: '0812', username: 'u' + stamp, password: 'rahasia123' }
+const akun = { nama_lengkap: 'Uji ' + stamp, email: `${stamp}@uji.test`, nomor_telepon: '081200000001', username: 'u' + stamp, password: 'rahasia123' }
 cek('3 Registrasi', (await req('/register', { method: 'POST', body: akun })).status === 200)
 cek('4 Registrasi kosong ditolak', (await req('/register', { method: 'POST', body: {} })).status === 400)
+for (const [nama, ubah] of [['password 5 karakter', { password: '12345' }], ['telepon 9 angka', { nomor_telepon: '081234567' }], ['telepon berisi huruf', { nomor_telepon: '0812abcd0000' }], ['username 31 karakter', { username: 'a'.repeat(31) }], ['KTP 15 angka', { jenis_pengenal: 'KTP', nomor_pengenal: '1'.repeat(15) }], ['KTP 17 angka', { jenis_pengenal: 'KTP', nomor_pengenal: '1'.repeat(17) }]])
+  cek(`+ Batas isian: ${nama} ditolak`, (await req('/register', { method: 'POST', body: { ...akun, username: 'x' + stamp, email: `x${stamp}@uji.test`, ...ubah } })).status === 400)
 const C = (await req('/login', { method: 'POST', body: { login: akun.username, password: akun.password } })).data.token
 
 const kat = (await req('/admin/kategori', { token: A })).data[0]
@@ -33,6 +35,11 @@ const belum = await req('/customer/checkout', { token: C, method: 'POST', body: 
 cek('+ Data diri belum lengkap tidak bisa checkout', belum.status === 400 && belum.data.error.includes('tanda pengenal') && (await req('/customer/cart', { token: C })).data.length === 1, belum.data)
 cek('+ Nomor KTP salah ditolak', (await req('/me', { token: C, method: 'PUT', body: { jenis_pengenal: 'KTP', nomor_pengenal: '123' } })).status === 400)
 cek('+ Data diri dilengkapi', (await req('/me', { token: C, method: 'PUT', body: { alamat: 'Tangerang', jenis_pengenal: 'KTP', nomor_pengenal: '0000000000000001' } })).data.kurang?.length === 0)
+cek('+ Jaminan yang belum tersimpan ditolak', (await req('/customer/checkout', { token: C, method: 'POST', body: { ...pesan, jenis_jaminan: 'SIM' } })).status === 400)
+const duaKartu = (await req('/me', { token: C, method: 'PUT', body: { jenis_pengenal: 'SIM', nomor_pengenal: '000000000002' } })).data.pengenal
+cek('+ Menyimpan SIM tidak menghapus KTP', duaKartu?.KTP === '0000000000000001' && duaKartu.SIM === '000000000002', duaKartu)
+const hapusSim = (await req('/me', { token: C, method: 'PUT', body: { jenis_pengenal: 'SIM', nomor_pengenal: '' } })).data
+cek('+ Menghapus SIM menyisakan KTP', Object.keys(hapusSim.pengenal || {}).join() === 'KTP' && hapusSim.jenis_pengenal === 'KTP', hapusSim)
 const order = await req('/customer/checkout', { token: C, method: 'POST', body: { tgl_sewa: day(0), tgl_kembali: day(2), metode_pembayaran: 'cash' } })
 const stok = async () => (await req('/admin/alat?q=UJI-' + stamp, { token: A })).data[0]
 cek('9 Checkout tunai', order.data.total_harga === 40000 && (await req('/customer/cart', { token: C })).data.length === 0 && (await stok()).stok_tersedia === 3, order.data)
@@ -42,7 +49,7 @@ const pid = (await req('/admin/pelanggan?q=' + stamp, { token: A })).data[0].id_
 const trx = await req('/admin/rentals', { token: A, method: 'POST', body: { id_pelanggan: pid, tgl_sewa: day(0), tgl_kembali: day(1), metode_pembayaran: 'cash', items: [{ id_alat: alat.id_alat, jumlah: 1 }] } })
 cek('12 Admin tambah transaksi', trx.status === 200, trx.data)
 cek('13 Transaksi tidak lengkap ditolak', (await req('/admin/rentals', { token: A, method: 'POST', body: {} })).status === 400)
-const p = { nama_lengkap: 'Baru ' + stamp, email: `b${stamp}@uji.test`, nomor_telepon: '0813', username: 'b' + stamp, password: 'rahasia123' }
+const p = { nama_lengkap: 'Baru ' + stamp, email: `b${stamp}@uji.test`, nomor_telepon: '081200000002', username: 'b' + stamp, password: 'rahasia123' }
 cek('14 Tambah pelanggan', (await req('/admin/pelanggan', { token: A, method: 'POST', body: p })).status === 200)
 cek('15 Pelanggan duplikat ditolak', (await req('/admin/pelanggan', { token: A, method: 'POST', body: p })).status === 400)
 const balik = { tgl_pengembalian: day(3), items: [{ id_alat: alat.id_alat, jumlah_kembali: 2, kondisi: 'baik' }] }

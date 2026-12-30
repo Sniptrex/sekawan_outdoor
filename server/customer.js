@@ -26,7 +26,7 @@ r.get('/dashboard', route(async (req) => {
 }))
 r.get('/alat', route((req) => {
   const s = `%${req.query.q || ''}%`
-  return q(`${catalog} WHERE a.nama_alat LIKE ? OR a.kode_alat LIKE ? OR k.nama_kategori LIKE ? ORDER BY a.status, a.nama_alat`, [s, s, s])
+  return q(`${catalog} WHERE a.nama_alat LIKE ? OR a.kode_alat LIKE ? OR k.nama_kategori LIKE ? ORDER BY a.status, a.id_alat DESC`, [s, s, s])
 }))
 r.get('/cart', route((req) => cart(req.user.id_pelanggan)))
 r.put('/cart/:id', route(async (req) => {

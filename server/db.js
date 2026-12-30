@@ -55,7 +55,7 @@ export async function initDb() {
   for (const s of schema.split(';\n')) if (s.trim()) await q(s)
   // tambahkan kolom baru ke database yang dibuat versi lama
   const ada = (await q('SHOW COLUMNS FROM users')).map((k) => k.Field)
-  for (const [kolom, tipe] of [['foto', 'VARCHAR(255)'], ['jenis_pengenal', 'VARCHAR(30)'], ['nomor_pengenal', 'VARCHAR(50)']])
+  for (const [kolom, tipe] of [['foto', 'VARCHAR(255)'], ['jenis_pengenal', 'VARCHAR(30)'], ['nomor_pengenal', 'VARCHAR(50)'], ['pengenal', 'TEXT']])
     if (!ada.includes(kolom)) await q(`ALTER TABLE users ADD COLUMN ${kolom} ${tipe} NULL`)
   if (!(await one('SELECT COUNT(*) n FROM users')).n) {
     await seed()

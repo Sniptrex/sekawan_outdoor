@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ImagePlus, Trash2 } from 'lucide-react'
 import { api } from './api.js'
 import { siapkanFoto } from './foto.jsx'
+import { BATAS } from '../../server/batas.js'
+import { Isian } from './isian.jsx'
 import { Avatar, Field, Modal, useAction } from './ui.jsx'
 
 // form singkat dari header: foto dan nama saja
@@ -29,7 +31,7 @@ export default function Profil({ user, onClose, onSaved }) {
           <label className="btn-ghost cursor-pointer focus-within:ring-2 focus-within:ring-leaf"><ImagePlus size={16} />{tampil ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" className="sr-only" aria-label="Foto profil" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={pilih} /></label>
           {tampil && <button type="button" className="btn-ghost !text-rose-600" disabled={busy} onClick={() => setFoto(null)}><Trash2 size={16} />Hapus Foto</button>}
         </div>
-        <Field label="Nama" className="w-full"><input className="input" required maxLength={150} autoComplete="name" value={nama} onChange={(e) => setNama(e.target.value)} /></Field>
+        <Field label="Nama" className="w-full"><Isian nama="Nama" batas={BATAS.nama} required autoComplete="name" value={nama} onChange={(e) => setNama(e.target.value)} /></Field>
         <div className="flex w-full justify-end gap-3"><button type="button" className="btn-ghost" onClick={onClose}>Batal</button><button className="btn-green" disabled={busy}>Simpan</button></div>
       </form>
     </Modal>

@@ -40,7 +40,6 @@ export default function App() {
           <Route path="pengembalian" element={<T.Pengembalian />} />
           <Route path="laporan" element={<T.Laporan />} />
           <Route path="notifikasi" element={<Notifikasi />} />
-          <Route path="data-diri" element={<DataDiri user={user} onSaved={setUser} />} />
         </Route>
         <Route path="/pelanggan" element={area('pelanggan')}>
           <Route index element={<Navigate to="dashboard" replace />} />

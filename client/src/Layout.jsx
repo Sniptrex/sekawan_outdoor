@@ -6,10 +6,10 @@ import { Avatar } from './ui.jsx'
 import Profil from './profil.jsx'
 
 const menus = {
-  admin: [['dashboard', 'Dashboard', LayoutGrid], ['alat', 'Data Alat', Package], ['kategori', 'Kelola Kategori', Tags], ['transaksi', 'Transaksi Sewa', ClipboardList], ['pembayaran', 'Pembayaran', CreditCard], ['pengembalian', 'Pengembalian', RotateCcw], ['pelanggan', 'Pelanggan', Users], ['laporan', 'Laporan', FileText], ['data-diri', 'Data Diri', IdCard]],
+  admin: [['dashboard', 'Dashboard', LayoutGrid], ['alat', 'Data Alat', Package], ['kategori', 'Kelola Kategori', Tags], ['transaksi', 'Transaksi Sewa', ClipboardList], ['pembayaran', 'Pembayaran', CreditCard], ['pengembalian', 'Pengembalian', RotateCcw], ['pelanggan', 'Pelanggan', Users], ['laporan', 'Laporan', FileText]],
   pelanggan: [['dashboard', 'Dashboard', LayoutGrid], ['ketersediaan', 'Ketersediaan Alat', Search], ['keranjang', 'Keranjang', ShoppingCart], ['riwayat', 'Riwayat Pesanan', History], ['notifikasi', 'Notifikasi', Bell], ['data-diri', 'Data Diri', IdCard]],
 }
-const titles = { 'admin/dashboard': 'Dashboard Admin', 'admin/alat': 'Kelola Data Alat', 'admin/kategori': 'Kelola Kategori', 'admin/transaksi': 'Kelola Data Transaksi Sewa Alat', 'admin/pembayaran': 'Cek Pembayaran', 'admin/pengembalian': 'Kelola Pengembalian Alat', 'admin/pelanggan': 'Kelola Data Akun Pelanggan', 'admin/laporan': 'Laporan Penyewaan', 'admin/notifikasi': 'Notifikasi Admin', 'admin/data-diri': 'Data Diri', 'pelanggan/data-diri': 'Data Diri', 'pelanggan/dashboard': 'Dashboard Pelanggan', 'pelanggan/ketersediaan': 'Lihat Ketersediaan Alat', 'pelanggan/keranjang': 'Input Pesanan Penyewaan', 'pelanggan/riwayat': 'Riwayat Pesanan', 'pelanggan/notifikasi': 'Notifikasi Pelanggan' }
+const titles = { 'admin/dashboard': 'Dashboard Admin', 'admin/alat': 'Kelola Data Alat', 'admin/kategori': 'Kelola Kategori', 'admin/transaksi': 'Kelola Data Transaksi Sewa Alat', 'admin/pembayaran': 'Cek Pembayaran', 'admin/pengembalian': 'Kelola Pengembalian Alat', 'admin/pelanggan': 'Kelola Data Akun Pelanggan', 'admin/laporan': 'Laporan Penyewaan', 'admin/notifikasi': 'Notifikasi Admin', 'pelanggan/data-diri': 'Data Diri', 'pelanggan/dashboard': 'Dashboard Pelanggan', 'pelanggan/ketersediaan': 'Lihat Ketersediaan Alat', 'pelanggan/keranjang': 'Input Pesanan Penyewaan', 'pelanggan/riwayat': 'Riwayat Pesanan', 'pelanggan/notifikasi': 'Notifikasi Pelanggan' }
 
 export const Brand = ({ dark }) => (
   <div className="flex items-center gap-3">

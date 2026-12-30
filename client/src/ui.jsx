@@ -2,7 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { Link } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { Eye, EyeOff, TriangleAlert, X, Tent, Flame, Backpack, Lightbulb, Layers, BedDouble, Package, Footprints, Shirt, Compass, Mountain, Armchair, Radio, Binoculars, ChevronLeft, ChevronRight } from 'lucide-react'
-import { api } from './api.js'
+import { BATAS } from '../../server/batas.js'
+import { api, tanggalPesan } from './api.js'
+import { Isian } from './isian.jsx'
 
 export const Toast = createContext(() => {})
 export const useToast = () => useContext(Toast)
@@ -72,11 +74,11 @@ export function Modal({ title, onClose, children, wide }) {
 export const Field = ({ label, className = '', children }) => (
   <label className={`block ${className}`}><span className="mb-1 block text-xs font-semibold text-gray-600">{label}</span>{children}</label>
 )
-export function Password(props) {
+export function Password({ batas = BATAS.password, ...props }) {
   const [show, setShow] = useState(false)
   return (
     <div className="relative">
-      <input {...props} type={show ? 'text' : 'password'} className="input !pr-12" />
+      <Isian nama="Password" batas={batas} {...props} type={show ? 'text' : 'password'} className="input !pr-12" />
       <button type="button" className="icon-btn absolute right-0.5 top-1/2 -translate-y-1/2" onClick={() => setShow(!show)} aria-label="Tampilkan password">{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
     </div>
   )
@@ -85,7 +87,7 @@ export function Search({ placeholder, onSearch, button = 'Cari', children }) {
   const [v, setV] = useState('')
   return (
     <form className="card flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); onSearch(v) }}>
-      <input className="input !w-auto min-w-40 flex-1 basis-60" placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} />
+      <input className="input !w-auto min-w-40 flex-1 basis-60" maxLength={100} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} />
       <button className="btn-green">{button}</button>
       {children}
     </form>
@@ -149,6 +151,7 @@ export function Table({ head, rows, empty = 'Data tidak tersedia', reset, memuat
 const colors = { green: 'bg-emerald-100 text-emerald-700', yellow: 'bg-amber-100 text-amber-700', blue: 'bg-blue-100 text-blue-700', red: 'bg-rose-100 text-rose-600', gray: 'bg-gray-100 text-gray-600' }
 export const Badge = ({ c = 'gray', children }) => <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${colors[c]}`}>{children}</span>
 export const statusSewa = (s) => <Badge c={{ menunggu: 'yellow', diproses: 'blue', aktif: 'green', selesai: 'blue', dibatalkan: 'red' }[s]}>{s[0].toUpperCase() + s.slice(1)}</Badge>
+export const Pesanan = ({ x, kode = x.nomor_invoice }) => <span className="inline-block"><b className="whitespace-nowrap">{kode}</b><span className="block text-xs text-gray-400">Dipesan {tanggalPesan(x)}</span></span>
 export const statusBayar = (x) => x.lunas ? <Badge c="green">Lunas</Badge> : <Badge c="yellow">{x.status_penyewaan === 'dibatalkan' ? '-' : 'Belum Bayar'}</Badge>
 export const statusKembali = (x) => x.status_pengembalian === 'selesai' ? <Badge c="blue">Selesai</Badge> : x.status_pengembalian ? <Badge c="red">Denda</Badge> : x.status_penyewaan === 'dibatalkan' ? <Badge>-</Badge> : <Badge c="yellow">Belum Kembali</Badge>
 

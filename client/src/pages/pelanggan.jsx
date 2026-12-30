@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
-import { Trash2, Tent, QrCode } from 'lucide-react'
+import { Trash2, Tent } from 'lucide-react'
 import { api, metode, rupiah, tanggal, today } from '../api.js'
-import { Badge, DataKurang, Field, Kerangka, Modal, Pager, Search, Stat, Table, FotoAlat, statusBayar, statusKembali, useAction, useData, usePage } from '../ui.jsx'
+import { Badge, DataKurang, Field, Kerangka, Modal, Pesanan, Pager, Search, Stat, Table, FotoAlat, statusBayar, statusKembali, useAction, useData, usePage } from '../ui.jsx'
+import { BATAS, MAKS } from '../../../server/batas.js'
+import { Isian, Jaminan } from '../isian.jsx'
+import { GambarQris } from '../cara-bayar.jsx'
 import Detail from './detail.jsx'
 
 function Catalog({ items, onAdded, reset, memuat }) {
@@ -31,14 +34,13 @@ function Catalog({ items, onAdded, reset, memuat }) {
     {!items.length && !memuat && <p className="card text-center text-gray-400">Alat tidak ditemukan</p>}
     {sel && <Modal title={sel.nama_alat} onClose={() => setSel(null)}>
       <FotoAlat item={sel} besar className="aspect-[16/10] w-full rounded-2xl short:aspect-[3/1]" />
-      {sel.foto?.startsWith('/alat/') && <a href="/alat/kredit.html" target="_blank" rel="noreferrer" className="mt-1 block text-right text-xs text-gray-400 underline">Kredit foto</a>}
       <div className="mt-3"><div><p>{sel.deskripsi}</p><p className="mt-2 text-xs text-gray-400">{sel.kode_alat} · {sel.nama_kategori} · stok {sel.stok_tersedia}</p><p className="font-bold text-leaf">{rupiah(sel.harga_sewa)}/hari</p></div></div>
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <Field label="Jumlah"><input type="number" inputMode="numeric" min="1" max={sel.stok_tersedia} className="input" value={sim.jumlah} onChange={(e) => setSim({ ...sim, jumlah: e.target.value })} /></Field>
-        <Field label="Lama sewa (hari)"><input type="number" inputMode="numeric" min="1" className="input" value={sim.hari} onChange={(e) => setSim({ ...sim, hari: e.target.value })} /></Field>
+        <Field label="Jumlah"><Isian nama="Jumlah" jenis="angka" min={1} maks={sel.stok_tersedia} value={sim.jumlah} onChange={(e) => setSim({ ...sim, jumlah: e.target.value })} /></Field>
+        <Field label="Lama sewa (hari)"><Isian nama="Lama sewa" jenis="angka" min={1} maks={MAKS.hari} value={sim.hari} onChange={(e) => setSim({ ...sim, hari: e.target.value })} /></Field>
       </div>
       <p className="mt-3 rounded-2xl bg-mist p-3">Estimasi biaya: <b>{rupiah(sel.harga_sewa * sim.jumlah * sim.hari)}</b></p>
-      <button className="btn-green mt-4 w-full" disabled={sel.status !== 'tersedia' || busy} onClick={() => add(sel, Number(sim.jumlah))}>Masukkan Keranjang</button>
+      <button className="btn-green mt-4 w-full" disabled={sel.status !== 'tersedia' || busy || !(Number(sim.jumlah) > 0)} onClick={() => add(sel, Number(sim.jumlah))}>Masukkan Keranjang</button>
     </Modal>}
   </div>)
 }
@@ -76,9 +78,7 @@ function Qris({ pesanan, onPaid }) {
   const [run, busy] = useAction()
   return (
     <div className="rounded-2xl bg-mist p-4 text-center">
-      <QrCode size={120} className="mx-auto" />
-      <p className="mt-2 font-bold">{rupiah(pesanan.total_harga)}</p>
-      <p className="text-xs text-rose-600">QRIS simulasi untuk demo. Jangan transfer uang sungguhan.</p>
+      <GambarQris jumlah={pesanan.total_harga} />
       <button className="btn-green mt-3" disabled={busy} onClick={() => run(async () => { await api(`/customer/rentals/${pesanan.id_penyewaan}/qris`, { method: 'POST' }); await onPaid() }, 'Pembayaran QRIS berhasil (simulasi)')}>Saya sudah bayar</button>
     </div>
   )
@@ -88,7 +88,7 @@ export function Keranjang() {
   const user = useOutletContext()
   const belumLengkap = user.kurang?.length > 0
   const [cart, setCart] = useState(null)
-  const [f, set] = useState({ tgl_sewa: today(), tgl_kembali: '', jenis_jaminan: 'KTP', metode_pembayaran: 'cash' })
+  const [f, set] = useState({ tgl_sewa: today(), tgl_kembali: '', jenis_jaminan: user.jenis_pengenal || '', metode_pembayaran: 'cash' })
   const [confirm, setConfirm] = useState(false)
   const [done, setDone] = useState(null)
   const [run, busy] = useAction()
@@ -124,9 +124,9 @@ export function Keranjang() {
         <Field label="Tanggal Sewa"><input type="date" className="input" required min={today()} {...b('tgl_sewa')} /></Field>
         <Field label="Tanggal Kembali"><input type="date" className="input" required min={f.tgl_sewa} {...b('tgl_kembali')} /></Field>
         <Field label="Jadwal Pengambilan"><input type="datetime-local" className="input" {...b('jadwal_pengambilan')} /></Field>
-        <Field label="Jenis Jaminan"><select className="input" {...b('jenis_jaminan')}><option>KTP</option><option>SIM</option><option>Kartu Pelajar</option></select></Field>
+        <Field label="Jenis Jaminan"><Jaminan pengenal={user.pengenal} kosong="Isi tanda pengenal dulu" {...b('jenis_jaminan')} /></Field>
         <Field label="Metode Pembayaran"><select className="input" {...b('metode_pembayaran')}><option value="cash">Bayar di Toko (Cash)</option><option value="qris">QRIS (simulasi)</option></select></Field>
-        <Field label="Catatan"><textarea className="input" {...b('catatan')} /></Field>
+        <Field label="Catatan"><Isian as="textarea" nama="Catatan" batas={BATAS.catatan} {...b('catatan')} /></Field>
         <p className="flex justify-between text-base"><span>Total ({hari} hari)</span><b>{rupiah(total)}</b></p>
         {belumLengkap ? <><button type="button" className="btn-green w-full" disabled>Lanjutkan ke Pembayaran</button><p className="text-center text-xs text-amber-800">Lengkapi data diri dulu untuk melanjutkan.</p></>
           : <button className="btn-green w-full">Lanjutkan ke Pembayaran</button>}
@@ -144,18 +144,23 @@ export function Keranjang() {
 export function Riwayat() {
   const [rows, load] = useData('/customer/rentals', null)
   const [s, setS] = useState('')
+  const [bayar, setBayar] = useState('')
   const [detail, setDetail] = useState(null)
   const [params, setParams] = useSearchParams()
   const [run] = useAction()
   const open = (id) => run(async () => setDetail(await api('/customer/rentals/' + id)))
   useEffect(() => { if (params.get('id')) open(params.get('id')) }, [params])
   if (!rows) return <Kerangka />
-  const shown = rows.filter((x) => [x.nomor_invoice, x.no_transaksi, x.status_penyewaan, x.lunas ? 'lunas' : 'belum bayar'].join(' ').toLowerCase().includes(s.toLowerCase()))
+  // pesanan batal tidak punya tagihan, jadi tidak termasuk "belum dibayar"
+  const cocok = (x) => !bayar || (bayar === 'sudah' ? x.lunas : !x.lunas && x.status_penyewaan !== 'dibatalkan')
+  const shown = rows.filter((x) => cocok(x) && [x.nomor_invoice, x.no_transaksi, x.status_penyewaan, x.lunas ? 'lunas' : 'belum bayar'].join(' ').toLowerCase().includes(s.toLowerCase()))
   const close = () => { setDetail(null); setParams({}, { replace: true }) }
   return (<>
-    <Search placeholder="Cari invoice / kode transaksi / status" onSearch={setS} />
-    <Table reset={s} empty={rows.length ? 'Data tidak tersedia' : 'Anda belum memiliki riwayat penyewaan'} head={['Invoice', 'Tanggal', 'Total', 'Pembayaran', 'Pengembalian', 'Aksi']} rows={shown.map((x) => ({ key: x.id_penyewaan, cells: [<b>{x.nomor_invoice}</b>, tanggal(x.tgl_sewa), rupiah(x.total_harga), statusBayar(x), statusKembali(x), <button className="icon-btn font-semibold !text-leaf" onClick={() => open(x.id_penyewaan)}>Detail</button>] }))} />
-    {detail && <Detail s={detail} onClose={close}>
+    <Search placeholder="Cari invoice / kode transaksi / status" onSearch={setS}>
+      <select className="input !w-auto max-sm:!w-full" aria-label="Status pembayaran" value={bayar} onChange={(e) => setBayar(e.target.value)}><option value="">Semua pembayaran</option><option value="sudah">Sudah dibayar</option><option value="belum">Belum dibayar</option></select>
+    </Search>
+    <Table reset={bayar + s} empty={rows.length ? 'Data tidak tersedia' : 'Anda belum memiliki riwayat penyewaan'} head={['Invoice', 'Tanggal Sewa', 'Total', 'Pembayaran', 'Pengembalian', 'Aksi']} rows={shown.map((x) => ({ key: x.id_penyewaan, cells: [<Pesanan x={x} />, tanggal(x.tgl_sewa), rupiah(x.total_harga), statusBayar(x), statusKembali(x), <button className="icon-btn font-semibold !text-leaf" onClick={() => open(x.id_penyewaan)}>Detail</button>] }))} />
+    {detail && <Detail s={detail} bagikan onClose={close}>
       {detail.metode_pembayaran === 'qris' && detail.status_penyewaan === 'menunggu' && !detail.lunas && <div className="w-full"><Qris pesanan={detail} onPaid={async () => { await load(); await open(detail.id_penyewaan) }} /></div>}
     </Detail>}
   </>)
